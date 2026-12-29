@@ -4,7 +4,7 @@
  "version": "0.1.0",
  "kind": "cpp",
  "entry": "liby-curl.so",
- "abi": 4,
+ "abi": 5,
  "dependencies": {},
  "module": "Curl",
  "doc": "HTTP and HTTPS transfers with libcurl: a Session that makes requests and returns Response objects.",
