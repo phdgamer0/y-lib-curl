@@ -1,0 +1,209 @@
+.TH CURL 3 "" "y--" "y-- library"
+.SH NAME
+Curl \- HTTP and HTTPS transfers with libcurl: a Session that makes requests and returns Response objects.
+.SH SYNOPSIS
+import Curl
+.SH FUNCTION
+.B Curl.url_encode(text: str) \-> str
+.PP
+Percent\-encode text for a URL component.
+.SH FUNCTION
+.B Curl.url_decode(text: str) \-> str
+.PP
+Decode %XX escapes. Raises ValueError for a bad escape.
+.SH FUNCTION
+.B Curl.version() \-> str
+.PP
+The version of libcurl in use, e.g. '8.24.0'.
+.SH VALUE
+.B Curl.DEFAULT_MAX_SIZE: int
+.PP
+The default limit for a response held in memory (256 MiB).
+.SH ENUM
+.B Curl.HttpVersion
+.PP
+The HTTP version to ask for (Session.set_http_version). Members: DEFAULT = 0, V1_0 = 1, V1_1 = 2, V2 = 3, V2_PRIOR_KNOWLEDGE = 5
+.SH ENUM
+.B Curl.ErrorCode
+.PP
+libcurl result codes (Session.error_code()): the common ones. Members: OK = 0, UNSUPPORTED_PROTOCOL = 1, URL_MALFORMAT = 3, COULDNT_RESOLVE_PROXY = 5, COULDNT_RESOLVE_HOST = 6, COULDNT_CONNECT = 7, HTTP_RETURNED_ERROR = 22, WRITE_ERROR = 23, OPERATION_TIMEDOUT = 28, SSL_CONNECT_ERROR = 35, ABORTED_BY_CALLBACK = 42, TOO_MANY_REDIRECTS = 47, GOT_NOTHING = 52, SEND_ERROR = 55, RECV_ERROR = 56, SSL_CERTPROBLEM = 58, PEER_FAILED_VERIFICATION = 60, SSL_CACERT_BADFILE = 77
+.SH CLASS
+.B Curl.Response
+.PP
+The answer to a request. Fields: status, reason, url (after redirects), http_version, content_type, headers (lower\-case names; repeated ones joined with ', '), raw_headers (the lines), body (bytes), elapsed (seconds), redirects.
+.SH CONSTRUCTOR
+.B Curl.Response() \-> Response
+.PP
+A Response comes from a Session request.
+.SH METHOD
+.B Response.ok() \-> bool
+.PP
+True for a status from 200 to 299.
+.SH METHOD
+.B Response.text() \-> str
+.PP
+The body as text (UTF\-8). Raises ValueError when it is not valid UTF\-8; use body for raw bytes.
+.SH METHOD
+.B Response.header(name: str, default?: str) \-> str
+.PP
+A header by name (any case); the default (or '') when absent.
+.SH METHOD
+.B Response.header_all(name: str) \-> list[str]
+.PP
+Every value of a header (a repeated header such as Set\-Cookie), in order.
+.SH METHOD
+.B Response.raise_for_status() \-> None
+.PP
+Raises IOError when the status is 400 or more.
+.SH CLASS
+.B Curl.Session
+.PP
+A client: settings (headers, timeouts, redirects, TLS, auth, cookies) and the requests that use them. It keeps connections open between requests. Every request returns a Response; an HTTP error status is not an exception (see Response.raise_for_status). Owns a resource: released by close(), by `delete`, or when the last reference dies.
+.SH CONSTRUCTOR
+.B Curl.Session() \-> Session
+.PP
+A session with safe defaults: TLS verified, up to 10 redirects, 30 s to connect, 300 s per request, responses up to 256 MiB in memory, only http and https.
+.SH METHOD
+.B Session.close() \-> None
+.PP
+Release the resource now. Safe to call twice.
+.SH METHOD
+.B Session.closed() \-> bool
+.PP
+True once the resource was released.
+.SH METHOD
+.B Session.set_timeout(seconds: float) \-> None
+.PP
+The longest a whole request may take (default 300; 0 = no limit).
+.SH METHOD
+.B Session.set_connect_timeout(seconds: float) \-> None
+.PP
+The longest the connection may take to open (default 30).
+.SH METHOD
+.B Session.set_header(name: str, value: str) \-> None
+.PP
+A header sent with every request (a request's own header of the same name replaces it).
+.SH METHOD
+.B Session.remove_header(name: str) \-> bool
+.PP
+Stop sending a session header; false when there was none.
+.SH METHOD
+.B Session.clear_headers() \-> None
+.PP
+Remove every session header.
+.SH METHOD
+.B Session.set_user_agent(text: str) \-> None
+.PP
+The User\-Agent header (default 'y\-\-lang\-curl').
+.SH METHOD
+.B Session.follow_redirects(max: int) \-> None
+.PP
+Follow at most max redirects (default 10); 0 returns the 3xx answer itself. Only http and https targets are followed.
+.SH METHOD
+.B Session.verify_tls(on: bool) \-> None
+.PP
+Check the server's certificate and host name (on by default). Turning it off makes every HTTPS answer untrustworthy.
+.SH METHOD
+.B Session.set_ca_file(path: str) \-> None
+.PP
+Trust the CA certificates in this PEM file instead of the system ones.
+.SH METHOD
+.B Session.set_ca_path(path: str) \-> None
+.PP
+Trust the CA certificates in this (hashed) directory.
+.SH METHOD
+.B Session.set_client_cert(cert: str, key?: str) \-> None
+.PP
+Present a client certificate (PEM file), with its private key file when it is separate.
+.SH METHOD
+.B Session.set_proxy(url: str) \-> None
+.PP
+Use this proxy ('http://host:port'); '' turns proxies off, even those named by the environment. Without a call libcurl reads the usual environment variables.
+.SH METHOD
+.B Session.set_basic_auth(user: str, password: str) \-> None
+.PP
+Send HTTP Basic credentials.
+.SH METHOD
+.B Session.set_bearer_token(token: str) \-> None
+.PP
+Send 'Authorization: Bearer <token>'.
+.SH METHOD
+.B Session.clear_auth() \-> None
+.PP
+Stop sending credentials.
+.SH METHOD
+.B Session.enable_cookies(jar_path?: str) \-> None
+.PP
+Keep cookies between requests (in memory); with jar_path they are written to that file when the session closes.
+.SH METHOD
+.B Session.set_max_size(bytes: int) \-> None
+.PP
+The largest response held in memory (default 256 MiB); a bigger one raises RangeError. Does not apply to download().
+.SH METHOD
+.B Session.set_http_version(version: HttpVersion) \-> None
+.PP
+Ask for an HTTP version (libcurl falls back when the server cannot).
+.SH METHOD
+.B Session.set_compression(on: bool) \-> None
+.PP
+Ask for gzip and deflate (and what libcurl supports) and decode the answer (on by default). The size limit counts the decoded bytes.
+.SH METHOD
+.B Session.error_code() \-> int
+.PP
+The libcurl code of the latest failed request (0 when the last one worked); see ErrorCode.
+.SH METHOD
+.B Session.error_message() \-> str
+.PP
+libcurl's message for the latest failed request ('' when none).
+.SH METHOD
+.B Session.request(method: str, url: str, body?: bytes | str, content_type?: str, headers?: dict[str, str]) \-> Response
+.PP
+Any method (GET, POST, PUT, PATCH, DELETE, OPTIONS, ...), with an optional body.
+.SH METHOD
+.B Session.get(url: str, headers?: dict[str, str]) \-> Response
+.PP
+GET a URL.
+.SH METHOD
+.B Session.head(url: str, headers?: dict[str, str]) \-> Response
+.PP
+HEAD a URL: the headers, no body.
+.SH METHOD
+.B Session.http_delete(url: str, headers?: dict[str, str]) \-> Response
+.PP
+DELETE a URL (the method cannot be called delete: that is a keyword of the language).
+.SH METHOD
+.B Session.options(url: str, headers?: dict[str, str]) \-> Response
+.PP
+OPTIONS for a URL.
+.SH METHOD
+.B Session.post(url: str, body: bytes | str, content_type?: str, headers?: dict[str, str]) \-> Response
+.PP
+POST a body (a str is sent as text/plain, bytes as application/octet\-stream, unless content_type is given).
+.SH METHOD
+.B Session.put(url: str, body: bytes | str, content_type?: str, headers?: dict[str, str]) \-> Response
+.PP
+PUT a body.
+.SH METHOD
+.B Session.patch(url: str, body: bytes | str, content_type?: str, headers?: dict[str, str]) \-> Response
+.PP
+PATCH with a body.
+.SH METHOD
+.B Session.post_form(url: str, fields: dict[str, str], headers?: dict[str, str]) \-> Response
+.PP
+POST fields as application/x\-www\-form\-urlencoded.
+.SH METHOD
+.B Session.post_json(url: str, data: json, headers?: dict[str, str]) \-> Response
+.PP
+POST a value (dict, list, str, number, bool, None) as application/json.
+.SH METHOD
+.B Session.post_multipart(url: str, fields: dict[str, str], files?: dict[str, str], headers?: dict[str, str]) \-> Response
+.PP
+POST multipart/form\-data: text fields, and files (a dict of field name to file path).
+.SH METHOD
+.B Session.download(url: str, path: str, headers?: dict[str, str], max_size?: int) \-> Response
+.PP
+GET a URL into a file (replaced). A status of 400 or more raises IOError and leaves no file; so does any failure. The Response has an empty body. max_size (bytes) is not set by default: a download is not held in memory.
+.SH METHOD
+.B Session.upload(url: str, path: str, method?: str, headers?: dict[str, str]) \-> Response
+.PP
+Send a file as the request body (PUT unless method is 'POST' or another), without reading it into memory.

@@ -1,0 +1,46 @@
+import Curl
+import Process
+
+define function start(cert, key): {
+    let srv = Process.start(["python3", "-I", "server.py", cert, key])
+    return [srv, srv.read_line().trim().split(" ")[1]]
+}
+
+define function main(): {
+    let started = start("certs/localhost.pem", "certs/localhost-key.pem")
+    let srv = started[0]
+    let other = start("certs/other.pem", "certs/other-key.pem")
+    try: {
+        let url = "https://127.0.0.1:" + started[1] + "/echo"
+        let s = Curl.Session()
+        s.set_proxy("")
+        try: { s.get(url) } catch IOError as e do: { println("default refuses:", s.error_code() === Curl.ErrorCode.PEER_FAILED_VERIFICATION, e.message.contains("certificate")) }
+        s.set_ca_file("certs/localhost.pem")
+        let r = s.get(url)
+        println("with the CA:", r.status, r.http_version, r.text().lines()[0])
+        let wrong = Curl.Session()
+        wrong.set_proxy("")
+        wrong.set_ca_file("certs/other.pem")
+        try: { wrong.get(url) } catch IOError as e do: { println("wrong CA:", wrong.error_code() === Curl.ErrorCode.PEER_FAILED_VERIFICATION) }
+        let mism = Curl.Session()
+        mism.set_proxy("")
+        mism.set_ca_file("certs/other.pem")
+        try: { mism.get("https://127.0.0.1:" + other[1] + "/echo") } catch IOError as e do: { println("name mismatch:", mism.error_code() === Curl.ErrorCode.PEER_FAILED_VERIFICATION) }
+        let open = Curl.Session()
+        open.set_proxy("")
+        open.verify_tls(false)
+        println("verification off:", open.get("https://127.0.0.1:" + other[1] + "/echo").status, open.get(url).status)
+        open.verify_tls(true)
+        try: { open.get(url) } catch IOError as e do: { println("on again:", open.error_code()) }
+        try: { s.get("http://127.0.0.1:" + started[1] + "/echo") } catch IOError as e do: { println("plain http to a TLS port:", s.error_code() !== 0) }
+        s.set_ca_file("certs/missing.pem")
+        try: { s.get(url) } catch IOError as e do: { println("missing CA file:", s.error_code() === Curl.ErrorCode.SSL_CACERT_BADFILE) }
+        s.set_http_version(Curl.HttpVersion.V1_1)
+        s.set_ca_file("certs/localhost.pem")
+        println("http 1.1 asked:", s.get(url).http_version)
+    } finally do: {
+        started[0].close(0.0)
+        other[0].close(0.0)
+    }
+    println("done")
+}

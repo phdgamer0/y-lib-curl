@@ -1,0 +1,12 @@
+200 OK true text/plain; charset=utf-8 1.1 method=GET x-test=strict x-other=session
+one one ["one"] 5 true 0 true
+method=POST content-type=text/x-strict body=payload
+method=PUT content-type=application/octet-stream length=3
+body={"k":1}
+body=a=b%20c
+256 255
+ValueError: Curl.Response.text: the body is not valid UTF-8
+TimeoutError: true
+200 5000
+IOError: false
+true

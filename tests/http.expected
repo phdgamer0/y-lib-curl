@@ -1,0 +1,79 @@
+get: 200 OK true 1.1 text/plain; charset=utf-8 one one dflt true
+method=GET
+path=/echo?a=1&b=2
+content-type=
+x-test=hello
+x-other=
+auth=
+ua=y--lang-curl
+accept-encoding=yes
+length=0
+body=
+url: true 0 true true bytes dictionary
+head: 200 0 true
+delete: method=DELETE
+options: method=OPTIONS
+post str: content-type=text/plain; charset=utf-8 length=9 body=text body
+put: method=PUT content-type=application/x-custom x-test=per request length=8 body=put body
+patch: method=PATCH content-type=application/json
+request: method=PUT body=via request
+form: content-type=application/x-www-form-urlencoded body=name=Ann%20Lee&q=a%26b%3Dc
+json: content-type=application/json body={"k":[1,2.5,null,true,"q\"\\\n"],"n":{"a":1}}
+session header: x-test=from session x-other=kept
+request wins: x-test=override
+removed: true false x-test= x-other=kept
+user agent: ua=agent/1
+multi: a, b ["a", "b"] ["one=1", "two=2"] one=1, two=2 []
+404: 404 false status 404
+IOError: true
+500: 500 204 true
+redirect: 200 landed 3 true
+not followed: 302 /redirect/2 0
+IOError: Curl.Session.get: Maximum (2) redirects followed (CURLE_TOO_MANY_REDIRECTS, code 47) true
+ValueError: Curl.Session.get: Protocol "file" is disabled (in redirect) (CURLE_UNSUPPORTED_PROTOCOL, code 1)
+307 keeps post: method=POST
+text: héllo wörld 13
+ValueError: Curl.Response.text: the body is not valid UTF-8
+binary: 256 0 255 application/octet-stream
+compression: 2300 gzip
+no compression: 2300 accept-encoding=no
+under limit: 900
+RangeError: Curl.Session.get: the response is larger than the limit of 1000 bytes
+RangeError: Curl.Session.get: the response is larger than the limit of 1000 bytes
+big ok: 3000000
+TimeoutError: true true
+timeout not hit: late
+no auth: 401
+basic: welcome
+bearer: 200 auth=Bearer tok123
+cleared: 401
+without cookies: 200 cookie=
+with cookies: cookie=sid=abc123
+IOError: true true
+ValueError: true
+ValueError: true
+ValueError: true
+ValueError: "Curl.Session.get: bad header name 'Bad\nName'"
+ValueError: Curl.Session.get: a header value may not hold a line break
+ValueError: Curl.Session.request: a GET request has no body
+ValueError: Curl.Session.request: bad method 'BAD METHOD'
+ValueError: Curl.Session.set_timeout: seconds cannot be negative
+TypeError: Curl.Session.get: argument 1 'url' must be str, got int
+TypeError: Curl.Response: use a Session request
+after errors: 200 0 true
+download: 200 0 100000 c260642229888763c0fa2a4843f50a36
+IOError: true false
+RangeError: false
+IOError: Curl.Session.download: cannot write '/no/such/dir/x.bin'
+upload put: size=100000 sha256=SAME method=PUT ct=application/octet-stream
+upload post: size=100000 sha256=SAME method=POST ct=application/x-bin
+FileNotFoundError: Curl.Session.upload: cannot open 'missing.bin'
+multipart: ct=multipart/form-data true true true true
+FileNotFoundError: Curl.Session.post_multipart: cannot open 'missing.txt'
+url: a%20b%26c%3Dd%2F%C3%A9 a b&c true
+closed: true
+ValueError: Session is closed
+response outlives session: héllo wörld 200
+exit: early exit
+connection close: bye 200
+done

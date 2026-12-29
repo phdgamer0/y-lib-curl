@@ -1,0 +1,66 @@
+#mode=strict
+import Curl
+import Process
+import Os
+
+define function body_line(const r: Curl.Response, const n: int) -> str: {
+   let const lines: list[str] = r.text().lines()
+   return lines[n]
+}
+
+define function check(const base: str) -> None: {
+   let const s: Curl.Session = Curl.Session()
+   s.set_proxy("")
+   s.set_timeout(20.0)
+   s.set_header("X-Other", "session")
+   let const r: Curl.Response = s.get(base + "/echo?q=1", {"X-Test": "strict"})
+   let const status: int = r.status
+   let const type: str = r.content_type
+   println(status, r.reason, r.ok(), type, r.http_version, body_line(r, 0), body_line(r, 3), body_line(r, 4))
+   println(r.headers["x-reply"], r.header("X-Reply"), r.header_all("x-reply"), length(r.raw_headers), length(r.body) > 0, r.redirects, r.url === base + "/echo?q=1")
+   let const p: Curl.Response = s.post(base + "/echo", "payload", "text/x-strict")
+   println(body_line(p, 0), body_line(p, 2), body_line(p, 9))
+   let const raw: bytes = b"\x00\x01\x02"
+   let const pb: Curl.Response = s.put(base + "/echo", raw)
+   println(body_line(pb, 0), body_line(pb, 2), body_line(pb, 8))
+   let const j: Curl.Response = s.post_json(base + "/echo", {"k": 1})
+   println(body_line(j, 9))
+   let const f: Curl.Response = s.post_form(base + "/echo", {"a": "b c"})
+   println(body_line(f, 9))
+   let const bin: Curl.Response = s.get(base + "/binary")
+   println(length(bin.body), bin.body[255])
+   try: {
+      println(bin.text())
+   } catch ValueError as e do: {
+      println("ValueError:", e.message)
+   }
+}
+
+define function main() -> None: {
+   let srv: Process.Child = Process.start(["python3", "-I", "server.py"])
+   try: {
+      let const base: str = "http://127.0.0.1:" + srv.read_line().trim().split(" ")[1]
+      check(base)
+      let const t: Curl.Session = Curl.Session()
+      t.set_proxy("")
+      t.set_timeout(0.3)
+      try: {
+         t.get(base + "/slow?s=3")
+      } catch TimeoutError as _e do: {
+         println("TimeoutError:", t.error_code() === Curl.ErrorCode.OPERATION_TIMEDOUT)
+      }
+      t.set_timeout(20.0)
+      let const d: Curl.Response = t.download(base + "/file/5000", "strict_dl.bin")
+      println(d.status, Os.FileSize("strict_dl.bin"))
+      Os.Remove("strict_dl.bin")
+      try: {
+         t.download(base + "/status/404", "strict_404.bin")
+      } catch IOError as _e do: {
+         println("IOError:", Os.Exists("strict_404.bin"))
+      }
+      t.close()
+      println(t.closed())
+   } finally do: {
+      srv.close(0.0)
+   }
+}

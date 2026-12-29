@@ -1,0 +1,10 @@
+default refuses: true true
+with the CA: 200 1.1 method=GET
+wrong CA: true
+name mismatch: true
+verification off: 200 200
+on again: 60
+plain http to a TLS port: true
+missing CA file: true
+http 1.1 asked: 1.1
+done

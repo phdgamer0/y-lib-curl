@@ -1,0 +1,172 @@
+import Curl
+import Process
+import Os
+import Hash
+import FileStream
+
+define function run(base, s): {
+    ~ plain requests
+    let r = s.get(base + "/echo?a=1&b=2", {"X-Test": "hello"})
+    println("get:", r.status, r.reason, r.ok(), r.http_version, r.content_type, r.header("x-reply"), r.header("X-REPLY"), r.header("nope", "dflt"), r.header("nope") === "")
+    println(r.text())
+    println("url:", r.url === base + "/echo?a=1&b=2", r.redirects, r.elapsed >= 0.0, length(r.body) > 0, typeof(r.body), typeof(r.headers))
+    let h = s.head(base + "/echo")
+    println("head:", h.status, length(h.body), h.headers["content-length"] !== "0")
+    println("delete:", s.http_delete(base + "/echo").text().lines()[0])
+    println("options:", s.request("options", base + "/echo").text().lines()[0])
+    let p = s.post(base + "/echo", "text body")
+    println("post str:", p.text().lines()[2], p.text().lines()[8], p.text().lines()[9])
+    p = s.put(base + "/echo", "put body", "application/x-custom", {"X-Test": "per request"})
+    println("put:", p.text().lines()[0], p.text().lines()[2], p.text().lines()[3], p.text().lines()[8], p.text().lines()[9])
+    p = s.patch(base + "/echo", "{}", "application/json")
+    println("patch:", p.text().lines()[0], p.text().lines()[2])
+    p = s.request("PUT", base + "/echo", "via request")
+    println("request:", p.text().lines()[0], p.text().lines()[9])
+    p = s.post_form(base + "/echo", {"name": "Ann Lee", "q": "a&b=c"})
+    println("form:", p.text().lines()[2], p.text().lines()[9])
+    p = s.post_json(base + "/echo", {"k": [1, 2.5, None, true, "q\"\\\n"], "n": {"a": 1}})
+    println("json:", p.text().lines()[2], p.text().lines()[9])
+
+    ~ headers of the session and of a request
+    s.set_header("X-Test", "from session")
+    s.set_header("X-Other", "kept")
+    println("session header:", s.get(base + "/echo").text().lines()[3], s.get(base + "/echo").text().lines()[4])
+    println("request wins:", s.get(base + "/echo", {"x-test": "override"}).text().lines()[3])
+    println("removed:", s.remove_header("x-test"), s.remove_header("x-test"), s.get(base + "/echo").text().lines()[3], s.get(base + "/echo").text().lines()[4])
+    s.clear_headers()
+    s.set_user_agent("agent/1")
+    println("user agent:", s.get(base + "/echo").text().lines()[6])
+    let m = s.get(base + "/multi")
+    println("multi:", m.headers["x-dup"], m.header_all("x-dup"), m.header_all("Set-Cookie"), m.headers["set-cookie"], m.header_all("none"))
+
+    ~ statuses
+    let nf = s.get(base + "/status/404")
+    println("404:", nf.status, nf.ok(), nf.text())
+    try: { nf.raise_for_status() } catch IOError as e do: { println("IOError:", e.message === "Curl.Response.raise_for_status: HTTP 404 Not Found for " + base + "/status/404") }
+    println("500:", s.get(base + "/status/500").status, s.get(base + "/status/204").status, s.get(base + "/status/204").ok())
+
+    ~ redirects
+    let rd = s.get(base + "/redirect/3")
+    println("redirect:", rd.status, rd.text(), rd.redirects, rd.url === base + "/redirect/0")
+    s.follow_redirects(0)
+    let nr = s.get(base + "/redirect/3")
+    println("not followed:", nr.status, nr.header("location"), nr.redirects)
+    s.follow_redirects(2)
+    try: { s.get(base + "/redirect/5") } catch IOError as e do: { println("IOError:", e.message, s.error_code() === Curl.ErrorCode.TOO_MANY_REDIRECTS) }
+    s.follow_redirects(10)
+    try: { s.get(base + "/redirect-file") } catch ValueError as e do: { println("ValueError:", e.message) }
+    println("307 keeps post:", s.post(base + "/redirect-307", "again").text().lines()[0])
+
+    ~ bodies
+    let u = s.get(base + "/utf8")
+    println("text:", u.text(), length(u.body))
+    try: { s.get(base + "/badutf8").text() } catch ValueError as e do: { println("ValueError:", e.message) }
+    let bin = s.get(base + "/binary")
+    println("binary:", length(bin.body), bin.body[0], bin.body[255], bin.content_type)
+    println("compression:", length(s.get(base + "/gzip").body), s.get(base + "/gzip").header("content-encoding", "gone"))
+    s.set_compression(false)
+    println("no compression:", length(s.get(base + "/gzip").body), s.get(base + "/echo").text().lines()[7])
+    s.set_compression(true)
+
+    ~ limits
+    s.set_max_size(1000)
+    println("under limit:", length(s.get(base + "/big?n=900").body))
+    try: { s.get(base + "/big?n=5000") } catch RangeError as e do: { println("RangeError:", e.message) }
+    try: { s.get(base + "/gzipbomb") } catch RangeError as e do: { println("RangeError:", e.message) }
+    s.set_max_size(Curl.DEFAULT_MAX_SIZE)
+    println("big ok:", length(s.get(base + "/big?n=3000000").body))
+    s.set_timeout(0.5)
+    try: { s.get(base + "/slow?s=3") } catch TimeoutError as e do: { println("TimeoutError:", s.error_code() === Curl.ErrorCode.OPERATION_TIMEDOUT, s.error_message().starts_with("Operation timed out")) }
+    s.set_timeout(30)
+    println("timeout not hit:", s.get(base + "/slow?s=0.1").text())
+
+    ~ auth and cookies
+    println("no auth:", s.get(base + "/basic").status)
+    s.set_basic_auth("user", "pass")
+    println("basic:", s.get(base + "/basic").text())
+    s.set_bearer_token("tok123")
+    println("bearer:", s.get(base + "/bearer").status, s.get(base + "/echo").text().lines()[5])
+    s.clear_auth()
+    println("cleared:", s.get(base + "/bearer").status)
+    println("without cookies:", s.get(base + "/cookie/set").status, s.get(base + "/cookie/show").text())
+    s.enable_cookies()
+    s.get(base + "/cookie/set")
+    println("with cookies:", s.get(base + "/cookie/show").text())
+
+    ~ errors
+    try: { s.get("http://127.0.0.1:1/") } catch IOError as e do: { println("IOError:", s.error_code() === Curl.ErrorCode.COULDNT_CONNECT, e.message.starts_with("Curl.Session.get: ")) }
+    try: { s.get("not a url") } catch ValueError as e do: { println("ValueError:", s.error_code() === Curl.ErrorCode.URL_MALFORMAT) }
+    try: { s.get("ftp://127.0.0.1/x") } catch ValueError as e do: { println("ValueError:", s.error_code() === Curl.ErrorCode.UNSUPPORTED_PROTOCOL) }
+    try: { s.get("file:///etc/hostname") } catch ValueError as e do: { println("ValueError:", s.error_code() === Curl.ErrorCode.UNSUPPORTED_PROTOCOL) }
+    try: { s.get(base + "/echo", {"Bad\nName": "x"}) } catch ValueError as e do: { println("ValueError:", repr(e.message)) }
+    try: { s.get(base + "/echo", {"X-Test": "a\r\nInjected: 1"}) } catch ValueError as e do: { println("ValueError:", e.message) }
+    try: { s.request("GET", base + "/echo", "body") } catch ValueError as e do: { println("ValueError:", e.message) }
+    try: { s.request("BAD METHOD", base + "/echo") } catch ValueError as e do: { println("ValueError:", e.message) }
+    try: { s.set_timeout(-1) } catch ValueError as e do: { println("ValueError:", e.message) }
+    try: { s.get(5) } catch TypeError as e do: { println("TypeError:", e.message) }
+    try: { Curl.Response() } catch TypeError as e do: { println("TypeError:", e.message) }
+    println("after errors:", s.get(base + "/echo").status, s.error_code(), s.error_message() === "")
+
+    ~ files
+    Os.Remove("dl.bin", true)
+    Os.Remove("up.bin", true)
+    Os.Remove("part.txt", true)
+    let d = s.download(base + "/file/100000", "dl.bin")
+    println("download:", d.status, length(d.body), Os.FileSize("dl.bin"), Hash.md5_file("dl.bin"))
+    try: { s.download(base + "/status/404", "dl404.bin") } catch IOError as e do: { println("IOError:", e.message === "Curl.Session.download: the server answered HTTP 404 Not Found for " + base + "/status/404 (CURLE_HTTP_RETURNED_ERROR, code 22)", Os.Exists("dl404.bin")) }
+    try: { s.download(base + "/big?n=5000", "dlbig.bin", None, 1000) } catch RangeError as e do: { println("RangeError:", Os.Exists("dlbig.bin")) }
+    try: { s.download(base + "/file/10", "/no/such/dir/x.bin") } catch IOError as e do: { println("IOError:", e.message) }
+    let up = s.upload(base + "/upload/x", "dl.bin")
+    println("upload put:", up.text().replace("sha256=" + Hash.sha256_file("dl.bin"), "sha256=SAME"))
+    up = s.upload(base + "/upload/y", "dl.bin", "POST", {"Content-Type": "application/x-bin"})
+    println("upload post:", up.text().replace("sha256=" + Hash.sha256_file("dl.bin"), "sha256=SAME"))
+    try: { s.upload(base + "/upload/z", "missing.bin") } catch FileNotFoundError as e do: { println("FileNotFoundError:", e.message) }
+    let w = FileStream.open("part.txt", FileStream.Direction.WRITE, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE)
+    w.write("file contents here")
+    w.close()
+    let mp = s.post_multipart(base + "/multipart", {"title": "My Doc", "note": "n"}, {"doc": "part.txt"})
+    let mt = mp.text()
+    println("multipart:", mt.lines()[0], mt.contains("name=\"title\""), mt.contains("My Doc"), mt.contains("name=\"doc\"; filename=\"part.txt\""), mt.contains("file contents here"))
+    try: { s.post_multipart(base + "/multipart", {"a": "b"}, {"f": "missing.txt"}) } catch FileNotFoundError as e do: { println("FileNotFoundError:", e.message) }
+    Os.Remove("dl.bin", true)
+    Os.Remove("part.txt", true)
+
+    ~ helpers
+    println("url:", Curl.url_encode("a b&c=d/é"), Curl.url_decode("a%20b%26c"), length(Curl.version()) > 0)
+    try: { Curl.url_decode("%zz") } catch ValueError as e do: { println("ValueError:", e.message) }
+}
+
+define function main(): {
+    let srv = Process.start(["python3", "-I", "server.py"])
+    try: {
+        let line = srv.read_line().trim()
+        let base = "http://127.0.0.1:" + line.split(" ")[1]
+        let s = Curl.Session()
+        s.set_proxy("")
+        run(base, s)
+
+        ~ session lifetime
+        s.close()
+        s.close()
+        println("closed:", s.closed())
+        try: { s.get(base + "/echo") } catch ValueError as e do: { println("ValueError:", e.message) }
+        let keep = Curl.Session()
+        keep.set_proxy("")
+        let resp = keep.get(base + "/utf8")
+        keep.close()
+        println("response outlives session:", resp.text(), resp.status)
+        define function leaky(b) -> int: {
+            let tmp = Curl.Session()
+            tmp.set_proxy("")
+            tmp.get(b + "/echo")
+            throw ValueError("early exit")
+        }
+        try: { leaky(base) } catch ValueError as e do: { println("exit:", e.message) }
+        let ctx = Curl.Session()
+        ctx.set_proxy("")
+        println("connection close:", ctx.get(base + "/close").text(), ctx.get(base + "/echo").status)
+    } finally do: {
+        srv.close(0.0)
+    }
+    println("done")
+}
