@@ -500,7 +500,7 @@ extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std:
 	static bool inited = (curl_global_init(CURL_GLOBAL_DEFAULT), true);
 	(void)inited;
 	Module m(env, symbols, "Curl", "HTTP and HTTPS transfers with libcurl: a Session that makes requests and returns Response objects.");
-	m.version("0.1.0");
+	m.version("0.1.1");
 	m.enumeration("HttpVersion", "The HTTP version to ask for (Session.set_http_version).", {{"DEFAULT", 0}, {"V1_0", 1}, {"V1_1", 2}, {"V2", 3}, {"V2_PRIOR_KNOWLEDGE", 5}});
 	std::vector<std::pair<std::string, long long>> codes;
 	for (const auto &n : CODES)
@@ -754,7 +754,7 @@ extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std:
 		pairsArg(a, 2, rq.files, "Curl.Session.post_multipart");
 		for (const auto &f : rq.files) {
 			struct stat st;
-			if (stat(f.second.c_str(), &st) != 0 || S_ISDIR(st.st_mode))
+			if (stat(f.second.c_str(), &st) != 0 || (st.st_mode & S_IFMT) == S_IFDIR)
 				throw FileNotFoundError("Curl.Session.post_multipart: cannot open '" + f.second + "'", a.line, a.col);
 		}
 		headersArg(a, 3, rq, "Curl.Session.post_multipart");

@@ -1,7 +1,7 @@
 {
  "name": "Curl",
  "description": "libcurl for y--: HTTP and HTTPS sessions with safe defaults, responses, downloads, uploads.",
- "version": "0.1.0",
+ "version": "0.1.1",
  "kind": "cpp",
  "entry": "liby-curl.so",
  "abi": 5,

@@ -2,7 +2,7 @@
 
 libcurl for y--: a `Session` that makes requests with safe defaults and returns `Response` objects. Its own library, separate from `Http`.
 
-Install: `yenv install curl` (needs the libcurl development package: `libcurl4-openssl-dev`, `libcurl-devel`, `curl`).
+Install: `yenv install curl` (needs the libcurl development package: `libcurl4-openssl-dev`, `libcurl-devel`, `curl`). On Windows nothing needs installing: the build downloads curl 8.24.0 and zlib 1.4 and links them statically; TLS uses Schannel, the system certificate store.
 
 - **Session**: `Curl.Session()`. Requests: `get`, `head`, `post`, `put`, `patch`, `http_delete` (`delete` is a keyword of y--), `options`, `request(method, url, body?, content_type?, headers?)`, `post_form(url, fields)`, `post_json(url, data)`, `post_multipart(url, fields, files?)`, `download(url, path)`, `upload(url, path, method?)`. A body is `bytes` or `str`; every request takes an optional dict of headers.
 - **Response**: fields `status`, `reason`, `url` (after redirects), `http_version`, `content_type`, `headers` (lower-case names, repeated ones joined with `, `), `raw_headers`, `body` (bytes), `elapsed`, `redirects`; methods `ok()`, `text()` (UTF-8, `ValueError` otherwise), `header(name, default?)`, `header_all(name)`, `raise_for_status()`. A 404 is an answer, not an exception.
