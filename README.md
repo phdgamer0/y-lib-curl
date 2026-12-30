@@ -26,3 +26,12 @@ define function main(): {
 (Run against the test server: `python3 -I tests/server.py` prints its port; use that port in the URL.)
 
 Tests: `bash ../y-lib-kit/libtest.sh . ../y---lang` (they start `tests/server.py` on 127.0.0.1 and stop it; `tests/certs/` holds throw-away certificates for the TLS test).
+
+## Code of other projects
+
+On Windows, when no libcurl package is installed, the DLL contains these projects, linked statically. On Linux and macOS it links the libcurl of the system and contains none.
+
+- curl 8.24.0, with Schannel (part of Windows). Curl licence, a permissive MIT-style licence: [COPYING](https://github.com/curl/curl/blob/curl-8_24_0/COPYING).
+- zlib 1.4. zlib licence: [LICENSE](https://github.com/madler/zlib/blob/v1.4/LICENSE).
+
+CMake downloads both from their releases and checks their SHA-256.
